@@ -41,11 +41,11 @@ const PRESETS = {
     ["Oq yorug'", '#ffffff', { style:'face', face:'#ffffff', side:'#151515', font:'montserrat', panel:'none' }],
     ['Qora + iliq nur', '#ffb300', { style:'halo', face:'#151515', side:'#151515', glow:'#ffb300', font:'montserrat', panel:'none' }],
     ['Kontr-ajur panelda', '#eaf4ff', { style:'halo', face:'#2a2f38', side:'#2a2f38', glow:'#eaf4ff', font:'russo', panel:'rect', panelColor:'#8a8f96' }],
-    ["Qora yuz, oq bort", '#eaf4ff', { style:'side', face:'#151515', glow:'#eaf4ff', font:'russo', panel:'none' }],
-    ["Qizil, oq bort", '#d0161e', { style:'side', face:'#d0161e', glow:'#eaf4ff', font:'montserrat', panel:'rect', panelColor:'#ffffff' }],
+    ['Oq, oldi va orqasi', '#eaf4ff', { style:'both', face:'#ffffff', side:'#151515', glow:'#eaf4ff', font:'russo', panel:'none' }],
+    ['Qizil, oldi va orqasi', '#d0161e', { style:'both', face:'#d0161e', side:'#d0161e', glow:'#eaf4ff', font:'montserrat', panel:'rect', panelColor:'#ffffff' }],
     ['Yozma kontr-ajur', '#eaf4ff', { style:'halo', face:'#151515', side:'#151515', glow:'#eaf4ff', font:'pacifico', panel:'rect', panelColor:'#ffffff' }],
     ['Kulrang, iliq nur', '#ffd58a', { style:'halo', face:'#8a8f96', side:'#8a8f96', glow:'#ffd58a', font:'montserrat', panel:'none' }],
-    ["To'liq yorug'", '#7fe8ff', { style:'full', face:'#7fe8ff', font:'ptserif', panel:'rect', panelColor:'#151515' }],
+    ["Moviy yorug'", '#7fe8ff', { style:'face', face:'#7fe8ff', side:'#151515', font:'ptserif', panel:'rect', panelColor:'#151515' }],
     ['Rangli, panelda', '#f06a0f', { style:'flat', face:'#f06a0f', side:'#151515', font:'montserrat', panel:'round', panelColor:'#c0c4c9' }],
     ['Metall kumush', '#d9dde2', { style:'metal', metal:'#d9dde2', font:'ptserif', panel:'none' }],
     ['Serif, iliq nur', '#ffd58a', { style:'halo', face:'#5b3a24', side:'#5b3a24', glow:'#ffd58a', font:'ptserif', panel:'rect', panelColor:'#e8dccb' }],
@@ -295,20 +295,12 @@ function letterMats(faceColor, { isIcon = false } = {}) {
     const m = new THREE.Color(S.metal);
     face = new MSM({ color: m, metalness: 1, roughness: 0.22 });
     side = new MSM({ color: m, metalness: 1, roughness: 0.38 });
-  } else if (st === 'face') {
+  } else if (st === 'face' || st === 'both') {
     face = new MSM({ color: fc, roughness: 0.35, emissive: n ? fc : BLACK });
     side = new MSM({ color: new THREE.Color(S.side), roughness: 0.45, metalness: 0.3 });
   } else if (st === 'halo') {
     face = new MSM({ color: fc, roughness: 0.55, metalness: 0.15 });
     side = new MSM({ color: new THREE.Color(S.side), roughness: 0.5, metalness: 0.25 });
-  } else if (st === 'side') {
-    const gc = new THREE.Color(S.glow);
-    face = new MSM({ color: fc, roughness: 0.4 });
-    side = new MSM({ color: n ? lighten(gc, 0.4) : new THREE.Color('#f3f3f3'), roughness: 0.35, emissive: n ? gc : BLACK });
-  } else if (st === 'full') {
-    const c = n ? lighten(fc, 0.35) : lighten(fc, 0.15);
-    face = new MSM({ color: c, roughness: 0.3, emissive: n ? fc : BLACK });
-    side = new MSM({ color: c, roughness: 0.3, emissive: n ? fc.clone().multiplyScalar(0.8) : BLACK });
   } else {
     face = new MSM({ color: fc, roughness: 0.45 });
     side = new MSM({ color: new THREE.Color(S.side), roughness: 0.5, metalness: 0.2 });
@@ -343,7 +335,7 @@ async function buildLetters() {
   const bevel = S.style === 'metal' ? 0.002 : Math.min(0.008, H * 0.03);
   const hasPanel = S.panel !== 'none';
   const surf = hasPanel ? 0.03 : 0;
-  const gap = S.style === 'halo' ? 0.05 : 0.015;
+  const gap = S.style === 'halo' || S.style === 'both' ? 0.05 : 0.015;
   const opts = { depth: Math.max(0.01, D - 2 * bT), curveSegments: 8, bevelEnabled: true, bevelThickness: bT, bevelSize: bevel, bevelSegments: S.style === 'metal' ? 2 : 1 };
   for (const p of parts) {
     const mesh = new THREE.Mesh(new THREE.ExtrudeGeometry(p.shapes, opts), letterMats(p.color));
@@ -360,13 +352,13 @@ async function buildLetters() {
     g.add(pm);
   }
 
-  const lit = S.night && ['face', 'halo', 'side', 'full'].includes(S.style);
+  const lit = S.night && ['face', 'halo', 'both'].includes(S.style);
   const onStructure = S.mount !== 'wall';
   if (lit && (!onStructure || hasPanel)) {
-    const gcol = S.style === 'halo' || S.style === 'side' ? S.glow : null;
+    const gcol = S.style === 'halo' || S.style === 'both' ? S.glow : null;
     const items = parts.map(p => ({ shapes: p.shapes, color: gcol || '#' + lighten(p.color, 0.25).getHexString() }));
     const k = Math.max(H, 0.25);
-    const cfg = { halo: [0.5, 3, 1, 0.1], side: [0.3, 3, 0.9, 0.05], face: [0.22, 3, 0.75, 0.03], full: [0.28, 3, 0.9, 0.04] }[S.style];
+    const cfg = { halo: [0.5, 3, 1, 0.1], both: [0.5, 3, 1, 0.1], face: [0.22, 3, 0.75, 0.03] }[S.style];
     g.add(glowPlane(items, bb, cfg[0] * k, surf + 0.002, cfg[1], cfg[2], cfg[3] * k));
   }
 
@@ -720,7 +712,7 @@ function sync() {
   PRESETS[S.product].forEach(([name, col, vals]) => {
     const b = document.createElement('button');
     b.innerHTML = `<i style="background:${col};color:${col}"></i>${name}`;
-    b.onclick = () => { Object.assign(S, vals); if (S.product === 'neon' || ['halo', 'side', 'full', 'face'].includes(S.style)) setNight(true, false); sync(); schedule(); };
+    b.onclick = () => { Object.assign(S, vals); if (S.product === 'neon' || ['halo', 'both', 'face'].includes(S.style)) setNight(true, false); sync(); schedule(); };
     $('presets').appendChild(b);
   }); }
   $('logoName').textContent = S.logo ? (S.logo.kind === 'icon' ? 'Ikonka: ' + ICONS?.[S.logo.name]?.label : 'Logo: ' + S.logo.name) : "Logo yo'q. SVG fayl eng aniq chiqadi; PNG/JPG oddiy 1–3 rangli logolar uchun.";

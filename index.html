@@ -53,11 +53,11 @@
 
   <!-- 3D harflar -->
   <div data-show="letters"><label>Uslub</label>
-    <div class="chips" data-key="style" data-opts="face:Yuzi yonadi,halo:Kontr-ajur,side:Bort yonadi,full:To'liq yonadi,flat:Yonmaydigan,metal:Metall"></div></div>
+    <div class="chips" data-key="style" data-opts="face:Oldi yonadi,halo:Orqasi yonadi (kontr-ajur),both:Oldi va orqasi yonadi,flat:Yonmaydigan,metal:Metall"></div></div>
   <div data-show="letters" data-if="style!=metal"><label>Yuz rangi</label><div class="sw" data-key="face" data-list="COLORS"></div></div>
   <div data-show="letters" data-if="style=metal"><label>Metall</label><div class="sw" data-key="metal" data-list="METALS" data-nocustom="1"></div></div>
-  <div data-show="letters" data-if="style=face|halo|flat"><label>Bort (yon tomon) rangi</label><div class="sw" data-key="side" data-list="COLORS"></div></div>
-  <div data-show="letters" data-if="style=halo|side"><label>Nur rangi</label><div class="sw" data-key="glow" data-list="GLOWS"></div></div>
+  <div data-show="letters" data-if="style=face|halo|both|flat"><label>Bort (yon tomon) rangi</label><div class="sw" data-key="side" data-list="COLORS"></div></div>
+  <div data-show="letters" data-if="style=halo|both"><label>Nur rangi</label><div class="sw" data-key="glow" data-list="GLOWS"></div></div>
   <div data-show="letters"><label>Chuqurlik</label><div class="chips" data-key="depth" data-opts="5:5 sm,8:8 sm,10:10 sm,15:15 sm"></div></div>
   <div data-show="letters"><label>Podlojka (orqa panel)</label><div class="chips" data-key="panel" data-opts="none:Yo'q,rect:To'rtburchak,round:Yumaloq burchak"></div></div>
   <div data-show="letters" data-if="panel!=none"><label>Panel rangi</label><div class="sw" data-key="panelColor" data-list="COLORS"></div></div>
