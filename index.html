@@ -155,7 +155,9 @@ document.getElementById('nightBtn').onclick = () => setNight(true);
 
 arBtn.onclick = () => {
   if (mv.canActivateAR) mv.activateAR();
-  else alert("Bu telefon yoki brauzer AR'ni qo'llab-quvvatlamaydi. iPhone'da Safari, Android'da Chrome orqali oching.");
+  else if (/iPhone|iPad/.test(navigator.userAgent))
+    alert("AR faqat haqiqiy Safari'da ishlaydi. Telegram yoki boshqa ilova ichida ochilgan bo'lsa, pastdagi kompas belgisini yoki \"Safari'da ochish\"ni bosing.");
+  else alert("AR ishlamadi. Android'da sahifani Google Chrome'da oching (ilova ichidagi brauzerda emas).");
 };
 
 build();
