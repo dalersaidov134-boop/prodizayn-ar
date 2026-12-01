@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Prodizayn — 3D harflar AR (demo)</title>
+<script type="importmap">
+{"imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+}}
+</script>
+<script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.0.0/model-viewer.min.js"></script>
+<style>
+  :root{--navy:#0b1f3a;--navy2:#132c52;--blue:#1e6bff;--text:#eaf1ff;--muted:#9fb2d3}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--navy);color:var(--text)}
+  header{padding:14px 16px;display:flex;align-items:center;gap:10px}
+  header b{font-size:18px;letter-spacing:.5px}
+  header span{color:var(--blue);font-weight:700}
+  .tag{margin-left:auto;font-size:11px;color:var(--muted);border:1px solid #2a4370;padding:3px 8px;border-radius:20px}
+  .viewer{position:relative;margin:0 12px;border-radius:16px;overflow:hidden;background:linear-gradient(#c9d3e0,#e9edf2);transition:background .3s}
+  .viewer.night{background:linear-gradient(#05080f,#141b29)}
+  model-viewer{width:100%;height:46vh;min-height:300px;--poster-color:transparent}
+  .dims{position:absolute;left:10px;bottom:10px;background:rgba(11,31,58,.85);padding:6px 10px;border-radius:10px;font-size:13px}
+  .loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#334;font-size:14px}
+  .panel{padding:16px 14px 28px;display:grid;gap:14px}
+  label{font-size:13px;color:var(--muted);display:block;margin-bottom:6px}
+  input[type=text]{width:100%;padding:13px 14px;font-size:18px;border-radius:12px;border:1px solid #2a4370;background:var(--navy2);color:var(--text);font-weight:700;letter-spacing:1px}
+  input[type=range]{width:100%;accent-color:var(--blue)}
+  .row{display:flex;justify-content:space-between;align-items:center}
+  .row strong{font-size:16px}
+  .seg{display:grid;grid-template-columns:1fr 1fr;background:var(--navy2);border-radius:12px;padding:4px;border:1px solid #2a4370}
+  .seg button{border:0;background:transparent;color:var(--muted);padding:10px;border-radius:9px;font-size:14px;font-weight:600}
+  .seg button.on{background:var(--blue);color:#fff}
+  .ar{border:0;background:var(--blue);color:#fff;font-size:17px;font-weight:700;padding:16px;border-radius:14px;width:100%}
+  .ar:disabled{opacity:.5}
+  .hint{font-size:12px;color:var(--muted);line-height:1.5;text-align:center}
+</style>
+</head>
+<body>
+<header><b>PRO<span>DIZAYN</span></b><div class="tag">3D harflar · AR demo</div></header>
+
+<div class="viewer" id="viewerBox">
+  <model-viewer id="mv"
+    camera-controls touch-action="pan-y"
+    ar ar-modes="webxr scene-viewer quick-look" ar-placement="wall" ar-scale="fixed"
+    shadow-intensity="1" shadow-softness="0.6" exposure="1"
+    environment-image="neutral" camera-orbit="15deg 80deg auto">
+    <button slot="ar-button" style="display:none"></button>
+  </model-viewer>
+  <div class="loading" id="loading">Yuklanmoqda…</div>
+  <div class="dims" id="dims">—</div>
+</div>
+
+<div class="panel">
+  <div>
+    <label>Yozuv</label>
+    <input type="text" id="txt" value="PRODIZAYN" maxlength="24" autocomplete="off">
+  </div>
+  <div>
+    <div class="row"><label>Harf balandligi</label><strong id="hVal">40 sm</strong></div>
+    <input type="range" id="h" min="15" max="120" step="5" value="40">
+  </div>
+  <div>
+    <label>Ko'rinish</label>
+    <div class="seg"><button id="dayBtn" class="on">☀︎ Kunduzi</button><button id="nightBtn">☾ Kechasi (yonadi)</button></div>
+  </div>
+  <button class="ar" id="arBtn" disabled>📱 Devorimda ko'rish</button>
+  <div class="hint">Telefonni fasadga qarating, devor topilgach harflar real o'lchamda paydo bo'ladi.<br>Yurib, har tomondan ko'ring. Chuqurligi 8 sm, devordan 3 sm oldinda.</div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { FontLoader } from 'three/addons/loaders/FontLoader.js';
+import { TextGeometry } from 'three/addons/geometries/TextGeometry.js';
+import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
+
+const mv = document.getElementById('mv');
+const txt = document.getElementById('txt');
+const h = document.getElementById('h');
+const hVal = document.getElementById('hVal');
+const dims = document.getElementById('dims');
+const arBtn = document.getElementById('arBtn');
+const box = document.getElementById('viewerBox');
+let night = false, lastUrl = null, timer = null;
+
+const font = await new FontLoader().loadAsync(
+  'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/fonts/helvetiker_bold.typeface.json');
+
+// Bosh harf balandligini o'lchab, "harf balandligi" = katta harfning real balandligi bo'lishi uchun
+const probe = new TextGeometry('H', { font, size: 1, height: 0.01, curveSegments: 2 });
+probe.computeBoundingBox();
+const capRatio = probe.boundingBox.max.y - probe.boundingBox.min.y;
+
+const DEPTH = 0.08;      // 8 sm chuqurlik
+const STANDOFF = 0.03;   // devordan 3 sm
+const exporter = new GLTFExporter();
+
+function clean(s){
+  return s.replace(/[‘’ʻʼ`]/g, "'").trim() || 'PRODIZAYN';
+}
+
+async function build(){
+  const text = clean(txt.value);
+  const hM = h.value / 100;
+  const bevel = Math.min(0.006, hM * 0.03);
+
+  const geo = new TextGeometry(text, {
+    font, size: hM / capRatio,
+    height: DEPTH - 2 * bevel, depth: DEPTH - 2 * bevel,
+    curveSegments: 10,
+    bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel * 0.5, bevelSegments: 2
+  });
+  geo.computeBoundingBox();
+  const b = geo.boundingBox;
+  geo.translate(-(b.max.x + b.min.x) / 2, -b.min.y, -b.min.z + STANDOFF);
+
+  // Yuz: oq akril (kechasi yonadi). Yon: oq metall bort.
+  const face = new THREE.MeshStandardMaterial({
+    color: 0xffffff, roughness: 0.25, metalness: 0,
+    emissive: night ? 0xffffff : 0x000000, emissiveIntensity: 1
+  });
+  const side = new THREE.MeshStandardMaterial({ color: 0xf2f4f7, roughness: 0.45, metalness: 0.2 });
+
+  const scene = new THREE.Scene();
+  scene.add(new THREE.Mesh(geo, [face, side]));
+
+  const glb = await exporter.parseAsync(scene, { binary: true });
+  const url = URL.createObjectURL(new Blob([glb], { type: 'model/gltf-binary' }));
+  mv.src = url;
+  if (lastUrl) setTimeout(u => URL.revokeObjectURL(u), 4000, lastUrl);
+  lastUrl = url;
+
+  const w = (b.max.x - b.min.x) * 100;
+  dims.textContent = `Eni ≈ ${Math.round(w)} sm · Bo'yi ${h.value} sm · Chuqurligi 8 sm`;
+  document.getElementById('loading').style.display = 'none';
+  arBtn.disabled = false;
+}
+
+function rebuild(){ clearTimeout(timer); timer = setTimeout(build, 250); }
+txt.addEventListener('input', rebuild);
+h.addEventListener('input', () => { hVal.textContent = h.value + ' sm'; rebuild(); });
+
+function setNight(v){
+  night = v;
+  document.getElementById('dayBtn').classList.toggle('on', !v);
+  document.getElementById('nightBtn').classList.toggle('on', v);
+  box.classList.toggle('night', v);
+  mv.exposure = v ? 0.55 : 1;
+  build();
+}
+document.getElementById('dayBtn').onclick = () => setNight(false);
+document.getElementById('nightBtn').onclick = () => setNight(true);
+
+arBtn.onclick = () => {
+  if (mv.canActivateAR) mv.activateAR();
+  else alert("Bu telefon yoki brauzer AR'ni qo'llab-quvvatlamaydi. iPhone'da Safari, Android'da Chrome orqali oching.");
+};
+
+build();
+</script>
+</body>
+</html>
